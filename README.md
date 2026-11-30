@@ -6,6 +6,8 @@ For a working version, see: http://www.mrmatsumoto.com/experiments/Fresh/index.h
 
 - Use + and - to add or remove Tulips.
 - Use [ and ] to increase or decreas spacing.
+- R to reshuffle the colours, heights and turns of the tulips.
+- D to reset all settings to their defaults. Otherwise your settings are remembered when you refresh the page.
 - S to save as a picture.
 - G to show and hide the settings.
 
