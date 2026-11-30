@@ -1,6 +1,15 @@
-body {
-	background-color: #000;
+html, body {
+	margin: 0;
+	height: 100%;
+	overflow: hidden;
+	background-color: lightblue;
 	color: #fff;
+}
+
+/* Full-window canvas; dragging on it moves the view instead of scrolling or zooming the page */
+canvas {
+	display: block;
+	touch-action: none;
 }
 
 a {
@@ -17,4 +26,74 @@ p {
 	letter-spacing: 1px;
 	font-weight: 100;
 	color: #999;
+}
+
+/* Instructions and Settings button, top-left over the tulips */
+#help {
+	position: fixed;
+	top: 10px;
+	left: 10px;
+	max-width: calc(100vw - 20px);
+	font: 13px/1.5 sans-serif;
+	color: #333;
+	user-select: none;
+	-webkit-user-select: none;
+	pointer-events: none; /* let the mouse reach the tulips through the text */
+}
+
+#settings-button {
+	pointer-events: auto;
+	margin-top: 6px;
+	padding: 8px 14px;
+	font: 14px sans-serif;
+	color: #000;
+	background: #f6f6f6;
+	border: 1px solid #999;
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+/* Show mouse or touch instructions to suit the device */
+.touch-help {
+	display: none;
+}
+
+@media (hover: none) {
+	.mouse-help {
+		display: none;
+	}
+	.touch-help {
+		display: block;
+	}
+}
+
+/* Settings panel: scroll if taller than the screen, full-width buttons.
+   Prefixed with .qs_main to beat the CSS QuickSettings adds when it loads */
+.qs_main .qs_content {
+	max-height: calc(100vh - 180px); /* panel starts 140px down, plus its title bar */
+}
+
+.qs_main .qs_button {
+	width: 100%;
+}
+
+/* Bigger slider handles for fingers */
+@media (pointer: coarse) {
+	.qs_main .qs_range {
+		height: 26px;
+	}
+	.qs_main .qs_range::-webkit-slider-runnable-track {
+		height: 24px;
+	}
+	.qs_main .qs_range::-webkit-slider-thumb {
+		height: 24px;
+		width: 24px;
+	}
+	.qs_main .qs_range::-moz-range-track {
+		height: 24px;
+	}
+	.qs_main .qs_range::-moz-range-thumb {
+		height: 24px;
+		width: 24px;
+	}
 }

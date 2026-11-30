@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fresh</title>
   <link rel="stylesheet" href="css/style.css"> 
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -16,6 +17,14 @@
 </head>
 
 <body>
+  <div id="help">
+    <div class="mouse-help">
+      Move the mouse up and down to zoom, left and right to spin<br>
+      +/&minus; tulips &middot; [ ] spacing &middot; R reshuffle &middot; S save &middot; D reset
+    </div>
+    <div class="touch-help">Drag up and down to zoom, left and right to spin</div>
+    <button id="settings-button" onclick="toggleSettings()">Settings<span class="mouse-help"> (G)</span></button>
+  </div>
   <script src="sketch.js"></script>
 </body>
 

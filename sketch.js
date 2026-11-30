@@ -85,20 +85,30 @@ var windTime = 0;
 var planeSize;
 var gui;
 var guiVisible;
-var myFont;
 
 // The ground mesh is slow to build, so keep it until a setting it uses changes
 var groundGeometry;
 var groundKey = "";
 var groundCells = 60;
 
+// ** CAMERA **
+// Up and down zooms (top is close, bottom is far); left and right spins the
+// field round, a full turn across the window. With a mouse the camera follows
+// the pointer; on a touch screen, dragging moves it.
+// lookX/lookY start empty: p5 reports the mouse at the top-left until it
+// moves, which would start the camera right above the tulips looking down.
+var lookX = null;
+var lookY = null;
+var startZoom = 0.8;   // starting zoom, as a fraction of the way down the window
+var closestZoom = 200; // at 0 the camera looks straight down and sees only sky
+var lastTouch = null;  // where the finger was on the last touch event
+var lastTouchTime = -10000;
 
-function preload() {
-  myFont = loadFont('assets/segoeui.ttf');
-}
 
 function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
+  // Phone screens can be 3x density; 2x looks the same and draws much faster
+  pixelDensity(min(2, displayDensity()));
   cursor(CROSS);
   noiseDetail(1, 0.2);
 
@@ -116,6 +126,10 @@ function setup() {
     "hillSize",
     "groundColour"
   );
+  // Buttons for things that are otherwise only on the keyboard (for phones)
+  gui.prototype.addButton("Reshuffle tulips", reshuffle);
+  gui.prototype.addButton("Save picture", savePicture);
+  gui.prototype.addButton("Reset to defaults", resetSettings);
   // Restore any saved settings, then save again whenever one changes
   gui.prototype.saveInLocalStorage(settingsStorageName);
   gui.hide();
@@ -127,12 +141,7 @@ function draw() {
   background(color("lightblue"));
   ambientLight(200);
   directionalLight(250, 250, 250, height / 2, width / 2, -250);
-  // Mouse up and down zooms: top of the window is close, bottom is far.
-  // Mapped to the same range the old left-right zoom had (0 to 3x width).
-  var zoom = map(mouseY, 0, height, 0, width * 3);
-  camera(zoom, -1500, zoom, 0, -1000, 0, 0, 1, 0);
-
-  drawInstructions();
+  positionCamera();
 
   windTime += windSpeed;
 
@@ -283,6 +292,95 @@ function drawPetal(){
   endShape();
 }
 
+// ** CAMERA AND INPUT **
+//----------------------------
+
+function positionCamera() {
+  startLook();
+  // Zoom covers 0 to 3x the window's longer side. On a landscape screen that's
+  // the width, as the original left-right zoom had; an upright phone needs the
+  // height or it can't zoom out far enough to see the field.
+  var zoom = max(closestZoom, map(lookY, 0, height, 0, max(width, height) * 3));
+  // Middle of the window gives the original view, from 45 degrees round
+  var angle = QUARTER_PI + map(lookX, 0, width, -PI, PI);
+  var distance = zoom * sqrt(2);
+  camera(cos(angle) * distance, -1500, sin(angle) * distance, 0, -1000, 0, 0, 1, 0);
+}
+
+function startLook() {
+  if (lookX === null) {
+    lookX = width / 2;
+    lookY = height * startZoom;
+  }
+}
+
+// Only react to the pointer over the tulips, not over the settings panel
+function onCanvas(event) {
+  return event && event.target === drawingContext.canvas;
+}
+
+function mouseMoved(event) {
+  // Phones send a pretend mouse move after a tap: ignore it
+  if (millis() - lastTouchTime < 1000) return;
+  if (onCanvas(event)) {
+    lookX = mouseX;
+    lookY = mouseY;
+  }
+}
+
+function touchStarted(event) {
+  lastTouchTime = millis();
+  lastTouch = (onCanvas(event) && touches.length) ? touches[0] : null;
+}
+
+function touchMoved(event) {
+  lastTouchTime = millis();
+  if (!lastTouch || !touches.length) return;
+  // Drag rather than jump: move the view by how far the finger moved.
+  // Spinning carries on round; zoom stops at the window's top and bottom.
+  startLook();
+  lookX += touches[0].x - lastTouch.x;
+  lookY = constrain(lookY + touches[0].y - lastTouch.y, 0, height);
+  lastTouch = touches[0];
+}
+
+function touchEnded() {
+  lastTouch = null;
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+  if (lookY !== null) lookY = constrain(lookY, 0, height);
+}
+
+// ** ACTIONS (keys, panel buttons and the Settings button) **
+//----------------------------
+
+function reshuffle() {
+  seed = floor(random(seedMin, seedMax + 1));
+  gui.prototype.setValue("seed", seed);
+}
+
+function savePicture() {
+  saveCanvas("Tulip", "png");
+}
+
+function resetSettings() {
+  // Forget the saved settings and reload with the defaults
+  gui.prototype.clearLocalStorage(settingsStorageName);
+  location.reload();
+}
+
+function toggleSettings() {
+  if (guiVisible) {
+    gui.hide();
+    guiVisible = false;
+  } else {
+    gui.show();
+    guiVisible = true;
+  }
+}
+
 function keyReleased() {
 
   if (keyCode == 187) { // '+'
@@ -305,45 +403,8 @@ function keyReleased() {
     if (tulipGap < tulipGapMin) tulipGap = tulipGapMin;
     gui.prototype.setValue("tulipGap", tulipGap);
   }
-  if (key == "r" || key == "R") {
-    seed = floor(random(seedMin, seedMax + 1));
-    gui.prototype.setValue("seed", seed);
-  }
-  if (key == "d" || key == "D") {
-    // Forget the saved settings and reload with the defaults
-    gui.prototype.clearLocalStorage(settingsStorageName);
-    location.reload();
-  }
-  if (key == "s" || key == "S") saveCanvas("Tulip", "png");
-  if (key == "g" || key == "G") {
-    if (guiVisible) {
-      gui.hide();
-      guiVisible = false;
-    } else {
-      gui.show();
-      guiVisible = true;
-    }
-  }
-}
-
-// ** UTILITY **
-//----------------------------
-
-// Write the instructions in the top-left of the page
-function drawInstructions(){
-  push();
-  fill(50);
-  noStroke();
-  textFont(myFont);
-  textSize(18);
-  textAlign(RIGHT, TOP);
-  var textX = (numberOfTulipsOnEachSide-1) * tulipGap + (tulipGap*2);
-  rotateY((2*PI)/5);
-  text("+|-: Add/Remove Tulips", -textX, -1180);
-  text("[ ]: Increase/Decrease Spacing", -textX, -1160);
-  text("R: Reshuffle Tulips", -textX, -1140);
-  text("D: Reset Settings to Defaults", -textX, -1120);
-  text("S: Save Canvas", -textX, -1100);
-  text("G: Show/Hide Settings", -textX, -1080);
-  pop();
+  if (key == "r" || key == "R") reshuffle();
+  if (key == "d" || key == "D") resetSettings();
+  if (key == "s" || key == "S") savePicture();
+  if (key == "g" || key == "G") toggleSettings();
 }
